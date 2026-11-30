@@ -56,10 +56,47 @@ static void usage(const char *prog)
  * If verbose is set, append " hit", " miss", or " miss eviction" without
  * a newline. replay() prints the trace entry and the trailing newline.
  */
-static void access_cache(uint64_t addr)
-{
-    (void)addr;
-    (void)tick;
+static void access_cache(uint64_t addr){
+    // 1. 拆地址：tag | set index | block offset
+    uint64_t set_index = 0, tag = 0;
+    if (s > 0)                      // s == 0 时只有一组
+        set_index = (addr >> b) & (((uint64_t)1 << s) - 1);
+    if (s + b < 64)                 // s + b == 64 时 tag 恒为 0，避免移 64 位
+        tag = addr >> (s + b);
+
+    line_t *set = &cache[(size_t)set_index * E];
+    tick++;
+
+    // 2. 查找是否命中
+    for (int i = 0; i < E; i++) {
+        if (set[i].valid && set[i].tag == tag) {
+            hits++;
+            set[i].last_used = tick;
+            if (verbose) printf(" hit");
+            return;
+        }
+    }
+
+    // 3. 未命中：优先找空行，否则找 last_used 最小的行（LRU）替换
+    misses++;
+    int victim = -1;
+    for (int i = 0; i < E; i++) {
+        if (!set[i].valid) { victim = i; break; }
+    }
+    if (victim == -1) {
+        victim = 0;
+        for (int i = 1; i < E; i++)
+            if (set[i].last_used < set[victim].last_used)
+                victim = i;
+        evictions++;
+        if (verbose) printf(" miss eviction");
+    }
+    else {
+        if (verbose) printf(" miss");
+    }
+    set[victim].valid = 1;
+    set[victim].tag = tag;
+    set[victim].last_used = tick;
 }
 
 /* replay - run every data access in the trace through the cache */

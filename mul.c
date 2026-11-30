@@ -22,6 +22,34 @@ int is_mul(int M, int N, int A[N][M], int B[M][N], int C[N][N]);
 char mul_submit_desc[] = "Multiply submission";
 void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 {
+    int jj, kk, i, k;
+    int a, c0, c1, c2, c3, c4, c5, c6, c7;
+
+    // 按 8x8 分块：B 的一个 8x8 子块(8 个 cache 块)反复使用，C 的一行 8 个元素放在寄存器里累加
+    for (jj = 0; jj < N; jj += 8)
+        for (kk = 0; kk < M; kk += 8)
+            for (i = 0; i < N; i++) {
+                if (kk == 0) {
+                    c0 = c1 = c2 = c3 = c4 = c5 = c6 = c7 = 0;
+                }
+                else {
+                    c0 = C[i][jj];     c1 = C[i][jj + 1];
+                    c2 = C[i][jj + 2]; c3 = C[i][jj + 3];
+                    c4 = C[i][jj + 4]; c5 = C[i][jj + 5];
+                    c6 = C[i][jj + 6]; c7 = C[i][jj + 7];
+                }
+                for (k = kk; k < kk + 8; k++) {
+                    a = A[i][k];
+                    c0 += a * B[k][jj];     c1 += a * B[k][jj + 1];
+                    c2 += a * B[k][jj + 2]; c3 += a * B[k][jj + 3];
+                    c4 += a * B[k][jj + 4]; c5 += a * B[k][jj + 5];
+                    c6 += a * B[k][jj + 6]; c7 += a * B[k][jj + 7];
+                }
+                C[i][jj] = c0;     C[i][jj + 1] = c1;
+                C[i][jj + 2] = c2; C[i][jj + 3] = c3;
+                C[i][jj + 4] = c4; C[i][jj + 5] = c5;
+                C[i][jj + 6] = c6; C[i][jj + 7] = c7;
+            }
 }
 
 /*
